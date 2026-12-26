@@ -29,3 +29,17 @@ node "$PSIDE_SDK/pside.mjs" verify ../eth-relay-build
 * [App Store listing](appstore/listing.md)
 
 Make changes and run the tests in this repository. A platform release selects a reviewed commit and package digest independently of the latest development branch.
+
+## Psibase workspace
+
+The platform mounts this repository at `apps/eth-relay/app`. The original
+`apps/eth-relay` workspace paths point here. Services and plugin sources are
+shared under `rust/`. Where the SDK needs prepared modules, the native
+compiler uses the corresponding `rust/upstream/` inputs. Keep these
+variants synchronized when changing their interfaces.
+
+`platform/` holds the additional native tests, deployment metadata and
+[workspace guide](platform/README.md). From a configured Psibase checkout
+run `cd apps/eth-relay && ./build.sh test` for the native suite. Run
+`tests/walk.sh` only against a disposable development network. The PsiDE
+browser suite is independent of those integration prerequisites.
