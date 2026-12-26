@@ -1,0 +1,100 @@
+{
+  "name": "Ethereum relay",
+  "format": "network-v1",
+  "entry": "ui/src/main.tsx",
+  "web": {},
+  "network": {
+    "name": "EthRelay",
+    "interfaces": [
+      "http",
+      "ipfs",
+      "setcode",
+      "transact"
+    ],
+    "requireDocs": true,
+    "extensions": {
+      "crypto": "8ace18efc2f49cd8d925bd74c50874d37e5d9851a2dad946404868dc9ad93375"
+    }
+  },
+  "units": [
+    {
+      "name": "ethrelay-core",
+      "root": "rust/ethrelay-core",
+      "dependencies": [
+        "blst",
+        "sha2",
+        "sha3",
+        "hex",
+        "serde",
+        "serde_json"
+      ],
+      "role": "library"
+    },
+    {
+      "name": "ethrelay",
+      "root": "rust/ethrelay",
+      "dependencies": [
+        "psio",
+        "psibase",
+        "psibase_macros",
+        "psibase_service",
+        "serde",
+        "serde_json",
+        "ethrelay-core"
+      ],
+      "role": "service"
+    },
+    {
+      "name": "ethrelay-validate",
+      "root": "rust/ethrelay-validate",
+      "dependencies": [
+        "psio",
+        "psibase",
+        "psibase_macros",
+        "psibase_service",
+        "ethrelay-core",
+        "serde_json",
+        "serde"
+      ],
+      "role": "validate"
+    },
+    {
+      "name": "ethrelay-query",
+      "root": "rust/ethrelay-query",
+      "dependencies": [
+        "psio",
+        "psibase",
+        "psibase_macros",
+        "psibase_service",
+        "serde",
+        "serde_json",
+        "ethrelay"
+      ],
+      "role": "query"
+    },
+    {
+      "name": "ethrelay-client-api",
+      "root": "rust/ethrelay-client-api",
+      "dependencies": [
+        "psibase_client_plugin",
+        "psio"
+      ],
+      "role": "library"
+    },
+    {
+      "name": "ethrelay-client-plugin",
+      "root": "rust/ethrelay-client-plugin",
+      "dependencies": [
+        "ethrelay-client-api",
+        "ethrelay",
+        "ethrelay-core",
+        "psibase",
+        "psibase_client_plugin",
+        "psio",
+        "serde",
+        "serde_json"
+      ],
+      "role": "plugin"
+    }
+  ]
+}

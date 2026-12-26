@@ -1,0 +1,26 @@
+{
+  "account": "ethrelay",
+  "site": {
+    "content-policy": "default-src 'self';script-src 'self';style-src 'self';img-src 'self' data:;connect-src 'self';frame-src supervisor.{{root}};frame-ancestors 'self' home.{{root}};base-uri 'none';form-action 'none';object-src 'none';",
+    "single-page": true
+  },
+  "dependencies": {
+    "http": {
+      "reason": "passes HTTP requests to the query service, which the relay's client plugin reads once"
+    },
+    "ipfs": {
+      "reason": "keeps the app's folder, and serves its listing"
+    },
+    "setcode": {
+      "reason": "sets the account's code when the folder is deployed; the validator's isVerify flag is set there by the network's producers"
+    },
+    "transact": {
+      "reason": "the claims of the transaction an action runs in, and the chain's clock"
+    }
+  },
+  "runtime": {
+    "supervisor": {
+      "reason": "runs the relay's client plugin, which keeps the relay's state for the apps that show it"
+    }
+  }
+}
