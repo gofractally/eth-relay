@@ -13,7 +13,7 @@ pub mod service {
 
     #[action]
     #[allow(unused_variables)]
-    fn verifySys(transactionHash: Checksum256, claim: Claim, proof: Vec<u8>) {
+    fn verifySys(transactionHash: Checksum256, claim: Claim, proof: Vec<u8>) -> bool {
         assert_eq!(claim.service, Wrapper::SERVICE, "Wrong Ethereum verifier");
         assert_eq!(claim.rawData.len(), 32, "Evidence commitment size");
         assert!(
@@ -28,5 +28,6 @@ pub mod service {
             fact.commitment(),
             "Ethereum evidence commitment mismatch"
         );
+        true
     }
 }

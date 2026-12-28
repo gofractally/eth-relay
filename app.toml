@@ -1,0 +1,26 @@
+account = "ethrelay"
+
+[service]
+source = "rust/ethrelay"
+
+[validate]
+source = "rust/ethrelay-validate"
+
+[query]
+source = "rust/ethrelay-query"
+
+[plugin]
+source = "rust/ethrelay-client-plugin"
+
+[pages]
+source = "site"
+entry = "ui/src/main.tsx"
+single-page = true
+
+[pages.policy]
+style-src = "'self'"
+frame-src = "supervisor.{{root}}"
+form-action = "'none'"
+
+[dependencies]
+"transact" = "the claims of the transaction an action runs in, and the chain's clock"

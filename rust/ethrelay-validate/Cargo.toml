@@ -1,0 +1,18 @@
+[package]
+name = "ethrelay-validate"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+psio = "*"
+psibase = "*"
+psibase_macros = "*"
+psibase_service = "*"
+ethrelay-core = { path = "../ethrelay-core" }
+serde_json = "*"
+serde = "*"

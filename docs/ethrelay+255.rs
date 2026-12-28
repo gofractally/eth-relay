@@ -4,5 +4,5 @@
 /// @param claim Claim naming ethrelay+255 with the 32-byte fact commitment in rawData.
 /// @param proof JSON witness bytes, limited to 196,608 bytes. The checked fact must match the commitment.
 /// @auth The network must authorize ethrelay+255 as a verifier. The runtime invokes this check for claims naming that service.
-/// @return No value. A failed check aborts the transaction.
+/// @return True after successful verification. A failed check aborts the transaction.
 fn verifySys() {}
