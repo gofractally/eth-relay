@@ -23,6 +23,8 @@ relay up, and must be one they have verified independently.
 
 ## What a network has to do
 
+The Psinet preview provides read-only status. It has no trusted checkpoint and cannot accept evidence with this validator build.
+
 The validator works only after the network's producers have marked it as a
 validator (a flag only they can set). Deploying the app does not do that.
 

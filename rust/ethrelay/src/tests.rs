@@ -37,7 +37,9 @@ fn push(chain: &Chain, actions: Vec<Action>, proofs: &[Value]) -> TransactionTra
     let mut witnesses = vec![];
     for p in proofs {
         trx.claims.push(Claim {
-            service: validator(),
+            verifier: chain
+                .code_hash_of(validator())
+                .expect("missing Ethereum validator"),
             rawData: eth::bytes::<32>(p["claim"].as_str().unwrap())
                 .unwrap()
                 .to_vec()

@@ -7,10 +7,28 @@ pub type Hash = [u8; 32];
 pub const PERIOD: u64 = 8192;
 pub const MAX_WITNESS: usize = 196_608;
 /// The account of the validator that checks a [`Witness`]: the relay's
-/// sub-account 255, where a deploy puts `server/validate.wasm`. A claim of a
-/// transaction names it; it runs only once the network has set its
-/// `isVerify` flag.
+/// sub-account 255, where a deploy puts the validator. The relay requires
+/// its current code hash and a network-authorized `isVerify` flag.
 pub const VALIDATOR: &str = "ethrelay+255";
+
+/// The claim shared by the transaction reader and the validator. The SDK
+/// preview still uses an account here. The pinned network supplies the
+/// full hash of the stored verifier code. See providers/dependencies.lock.
+#[derive(
+    Debug,
+    Clone,
+    psio::PsszPack,
+    psio::PsszUnpack,
+    psio::PsszView,
+    psio::ToPsszSchema,
+    psio::JsonText,
+)]
+#[allow(non_snake_case)]
+pub struct EvidenceClaim {
+    pub verifier: Hash,
+    pub rawData: Vec<u8>,
+}
+
 pub fn ensure(ok: bool, message: &str) -> Result<()> {
     if ok {
         Ok(())

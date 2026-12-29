@@ -16,3 +16,8 @@ psibase_service = "*"
 ethrelay-core = { path = "../ethrelay-core" }
 serde_json = "*"
 serde = "*"
+
+[package.metadata.psibase]
+# The chain admits verifiers under its eight-page memory limit. Leave
+# room for static data and the proof by requesting a one-page stack.
+stack-size = 65536

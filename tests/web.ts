@@ -79,6 +79,16 @@ describe("Reading public headers", () => {
         expect(content()).toContain("No recent headers");
         expect(rows()).toEqual([]);
     });
+    it("clears old headers and status when the new network has no checkpoint", () => {
+        const channel = open();
+        channel.send(live);
+        expect(rows()).toHaveLength(2);
+        channel.session();
+        channel.send(setup);
+        expect(content()).toContain("has not been configured");
+        expect(rows()).toHaveLength(0);
+        expect(content()).not.toContain("9,007,199,254,740,993");
+    });
     it("labels a one-off answer and a pending block separately", () => {
         const channel = open();
         channel.send(live, false);

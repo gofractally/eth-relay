@@ -1,6 +1,8 @@
 //! Only evidence binding, committee progression and bounded root storage execute
 //! sequentially. BLS, SSZ, RLP and MPT are verified by the validator (ethrelay+255) first.
 use ethrelay_core as eth;
+use ethrelay_core::EvidenceClaimPsszAccessors;
+use psibase::services::transact::Wrapper as Transact;
 use psibase::*;
 
 /// WHAT THE RELAY SAYS AS IT CHANGES: its UI events (kind 56), which a
@@ -311,11 +313,12 @@ pub fn config() -> Relay {
         .expect("Ethereum relay not initialized")
 }
 pub fn now() -> u64 {
-    psibase::services::transact::Wrapper::call()
-        .currentBlock()
-        .time
-        .floor::<psibase::psio::time::Seconds>()
-        .ticks() as u64
+    // Only the fixed clock field is needed, including on blocks that
+    // carry a new producer set in the network's current claim format.
+    let act = Transact::pack_from(Wrapper::SERVICE).currentBlock();
+    let bytes = call_or_abort(act.sender, act.service, act.method, &act.rawData, 0);
+    let time = psio::PsszView::<BlockHeader>::trusted(&bytes).time();
+    u32::from_le_bytes(time.bytes().try_into().unwrap()).into()
 }
 fn slot(c: &Relay) -> u64 {
     let n: eth::Network = serde_json::from_str(&c.network).unwrap();
@@ -425,15 +428,46 @@ fn keep(before: &Seen, c: &Relay) {
 pub fn validator() -> AccountNumber {
     AccountNumber::from_exact(eth::VALIDATOR).unwrap()
 }
+// Transact supplies this record. Only its claims are inspected. The
+// actions and their arguments stay in the original buffer.
+#[derive(psio::PsszPack, psio::PsszView)]
+struct NetworkTransaction {
+    tapos: Tapos,
+    actions: Vec<Action>,
+    claims: Vec<eth::EvidenceClaim>,
+}
+
+fn carries(transaction: &[u8], checker: &Checksum256, commitment: &Checksum256) -> bool {
+    let claims = psio::PsszView::<NetworkTransaction>::trusted(transaction).claims();
+    claims
+        .iter()
+        .any(|c| c.verifier().bytes() == checker && c.rawData().bytes() == commitment)
+}
+
+fn validator_hash() -> Checksum256 {
+    // Same rule as psibase::checker_hash in the target network. A name
+    // alone does not establish which verifier ran before the actions.
+    let native = KvHandle::new(DbId::Native, &[], KvMode::Read);
+    kv_get::<CodeRow, _>(&native, &code_key(validator()))
+        .unwrap()
+        .filter(|row| {
+            row.flags & CodeRow::IS_VERIFY != 0
+                && row.codeHash != Checksum256::default()
+                && row.vmType == 0
+        })
+        .expect("Ethereum validator is not authorized")
+        .codeHash
+}
+
 pub fn evidence(fact_json: &str) -> eth::Fact {
     assert!(fact_json.len() <= 32768, "Ethereum fact size limit");
     let fact: eth::Fact = serde_json::from_str(fact_json).expect("Invalid Ethereum fact");
     let expected = fact.commitment();
-    let trx = psibase::services::transact::Wrapper::call().getTransaction();
+    let checker = validator_hash();
+    let act = Transact::pack_from(Wrapper::SERVICE).getTransaction();
+    let trx = call_or_abort(act.sender, act.service, act.method, &act.rawData, 0);
     assert!(
-        trx.claims
-            .iter()
-            .any(|c| c.service == validator() && c.rawData.as_slice() == expected),
+        carries(&trx, &checker, &expected),
         "Missing verified Ethereum evidence claim"
     );
     fact

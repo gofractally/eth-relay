@@ -1,0 +1,7 @@
+account = "ethrelay"
+
+[dependencies]
+"transact" = "Read the block time and match the fact against claims verified on this network."
+
+[pages]
+source = "docs"
