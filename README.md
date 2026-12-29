@@ -52,12 +52,15 @@ computes hashes, maintains a BLS accumulator and materializes the verified
 fact. Neither the service nor the validator parses JSON.
 
 `init` receives a typed network and bootstrap fact. `update` and `backfill`
-receive typed facts. A network identifier is the lowercase hex spelling
-of SHA-256 over `psibase.ethereum.network.v2`, one zero byte and the PSSZ
-of `wire::Schedule`. A claim is the 32-byte SHA-256 over
-`psibase.ethereum.evidence.v2`, one zero byte and the PSSZ of `Fact`.
+receive typed facts. A network identifier is the 32-byte SHA-256 over `psibase.ethereum.network.v2`, one zero byte and the PSSZ
+of `Network`. A claim is the 32-byte SHA-256 over
+`psibase.ethereum.evidence.v3`, one zero byte and the PSSZ of `Fact`.
 The action, producer, plugin and validator must be upgraded together.
-Previous claims and row layouts are incompatible.
+Previous claims and row layouts are incompatible. Initialize a fresh relay.
+The service stores hashes and fork versions as bytes. The client
+formats them for display. Each retained header can be read by its height
+without a second table lookup. The validator walks borrowed RLP fields
+and folds Merkle branches with bounded scratch space.
 
 The preview remains read-only. A producer must authorize the new validator
 and select a trusted checkpoint before using evidence. Deployment alone
@@ -76,7 +79,7 @@ Use the target Psibase checkout for `PSIBASE` and a Git checkout containing
 can be the same folder. The test runner reads the original Ethereum test
 vectors by Git object identity, runs native Rust checks including mainnet
 and Sepolia, and compares 20 independently supplied facts with the new
-commitments pinned in [claims-v2.txt](tools/claims-v2.txt). The optional
+commitments pinned in [claims-v3.txt](tools/claims-v3.txt). The optional
 last argument names a **new** directory for the binary proof and claim
 pairs. Cargo needs the crates in [proofs.lock](tools/proofs.lock) cached.
 Browser tests are separate and cover the public status page.

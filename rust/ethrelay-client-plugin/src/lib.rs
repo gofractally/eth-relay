@@ -68,7 +68,7 @@ pub use ethrelay_core::MAX_FACT;
 /// PROVES THE FACT IS NOT LOOKED AT HERE: that is the validator's work, on
 /// the chain, and a transaction whose evidence fails it is refused there.
 pub fn claim_of(fact: &ethrelay_core::Fact, witness: &[u8]) -> Result<Vec<u8>> {
-    let size = psio::to_pssz(fact).len();
+    let size = psio::pssz::PsszPack::<psio::pssz::Pssz>::pssz_size(fact);
     if size > MAX_FACT {
         return Err(Error::new(format!(
             "a fact is at most {MAX_FACT} bytes: this one is {}",
@@ -88,12 +88,8 @@ pub fn claim_of(fact: &ethrelay_core::Fact, witness: &[u8]) -> Result<Vec<u8>> {
     Ok(fact.commitment().to_vec())
 }
 
-/// An execution header of the relay's as it is kept.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Block {
-    pub number: u64,
-    pub hash: String,
-}
+/// Retain the prepared binary rows directly in the live query cache.
+pub use queries::query::DataHeaders as Block;
 
 /// The relay as it is kept: its state, and the headers it took last, the
 /// newest taken first (at most [`WINDOW`], and no more than the relay
@@ -188,9 +184,9 @@ pub fn value_of(body: &[u8]) -> Result<Shown> {
     let data = queries::data_of(body).map_err(Error::new)?;
     let relay = data.relay.map_or_else(Relay::default, |raw| Relay {
         ready: true,
-        network: raw.network,
+        network: ethrelay_core::hex(raw.network),
         slot: raw.slot,
-        root: raw.root,
+        root: ethrelay_core::hex(raw.root),
         time: raw.time,
         period: raw.period,
         kept: raw.kept,
@@ -201,14 +197,7 @@ pub fn value_of(body: &[u8]) -> Result<Shown> {
         reason: raw.reason,
     });
     // (As answered: the newest taken first.)
-    let mut blocks: Vec<Block> = data
-        .headers
-        .into_iter()
-        .map(|raw| Block {
-            number: raw.number,
-            hash: raw.hash,
-        })
-        .collect();
+    let mut blocks = data.headers;
     blocks.truncate(room(&relay));
     Ok(Shown { relay, blocks })
 }
@@ -267,9 +256,9 @@ fn put(have: &mut Shown, event: RelayUi) -> Took {
         } => {
             let said = Relay {
                 ready: true,
-                network: network.into_inner(),
+                network: ethrelay_core::hex(network),
                 slot,
-                root: root.into_inner(),
+                root: ethrelay_core::hex(root),
                 time,
                 period,
                 kept,
@@ -293,7 +282,7 @@ fn put(have: &mut Shown, event: RelayUi) -> Took {
         RelayUi::Header { number, hash } => {
             let said = Block {
                 number,
-                hash: hash.into_inner(),
+                hash,
             };
             if have.blocks.first() == Some(&said) {
                 return Took::Nothing;
@@ -364,15 +353,15 @@ pub struct Root {
 impl Root {
     /// What is kept, or why it could not be read; none (and this run
     /// needs it read) where nothing is kept.
-    fn kept(&self) -> std::result::Result<Option<Shown>, String> {
-        match KEPT.with(|kept| kept.borrow().as_ref().map(|k| k.value.clone())) {
-            Some(Ok(shown)) => Ok(Some(shown)),
-            Some(Err(why)) => Err(why),
+    fn kept<T>(&self, project: impl FnOnce(&Shown) -> T) -> std::result::Result<Option<T>, String> {
+        KEPT.with(|kept| match kept.borrow().as_ref().map(|k| &k.value) {
+            Some(Ok(shown)) => Ok(Some(project(shown))),
+            Some(Err(why)) => Err(why.clone()),
             None => {
                 self.needs.set(true);
                 Ok(None)
             }
-        }
+        })
     }
 }
 
@@ -389,7 +378,7 @@ impl Root {
     /// moves on, and when the relay is set up, takes a header or stops
     /// (the service says its state to everybody; no read).
     fn relay(&self) -> std::result::Result<Option<Relay>, String> {
-        Ok(self.kept()?.map(|shown| shown.relay))
+        self.kept(|shown| shown.relay.clone())
     }
 
     /// The execution headers the relay took last, the newest taken
@@ -400,17 +389,10 @@ impl Root {
     /// relay takes each header (the service says each to everybody; no
     /// read).
     fn headers(&self) -> std::result::Result<Vec<Header>, String> {
-        let Some(shown) = self.kept()? else {
-            return Ok(Vec::new());
-        };
-        Ok(shown
-            .blocks
-            .into_iter()
-            .map(|block| Header {
+        Ok(self.kept(|shown| shown.blocks.iter().map(|block| Header {
                 number: block.number,
-                hash: block.hash,
-            })
-            .collect())
+                hash: ethrelay_core::hex(block.hash),
+            }).collect())?.unwrap_or_default())
     }
 }
 
@@ -695,9 +677,9 @@ mod tests {
         use queries::query::{Data, DataHeaders, DataRelay};
         answer(Data {
             relay: Some(DataRelay {
-                network: "0101".into(),
+                network: [1;32],
                 slot: 9020,
-                root: "42d9".into(),
+                root: [0x42;32],
                 time: 1700108240,
                 period: 1,
                 kept: 3,
@@ -707,11 +689,11 @@ mod tests {
                 paused: false,
                 reason: String::new(),
             }),
-            headers: [(2, "e446"), (3, "48b8"), (1, "3ac6")]
+            headers: [(2, 0xe4), (3, 0x48), (1, 0x3a)]
                 .into_iter()
                 .map(|(number, hash)| DataHeaders {
                     number,
-                    hash: hash.into(),
+                    hash: [hash;32],
                 })
                 .collect(),
         })
@@ -745,9 +727,9 @@ mod tests {
             ),
             (
                 true,
-                "0101",
+                "01".repeat(32).as_str(),
                 9020,
-                "42d9",
+                "42".repeat(32).as_str(),
                 1_700_108_240,
                 1,
                 3,
@@ -806,15 +788,15 @@ mod tests {
             shown
                 .blocks
                 .iter()
-                .map(|b| (b.number, b.hash.as_str()))
+                .map(|b| (b.number, b.hash))
                 .collect::<Vec<_>>(),
-            [(2, "e446"), (3, "48b8")]
+            [(2, [0xe4;32]), (3, [0x48;32])]
         );
         // A header said: the first, and the oldest kept leaves.
         let mut have = shown;
         let said = RelayUi::Header {
             number: 7,
-            hash: psio::pssz::BoundedString::try_from_string("77".to_string()).unwrap(),
+            hash: [0x77; 32],
         };
         assert!(matches!(put(&mut have, said.clone()), Took::Changed));
         assert_eq!(
@@ -828,7 +810,11 @@ mod tests {
         for number in 0..150u64 {
             let said = RelayUi::Header {
                 number,
-                hash: psio::pssz::BoundedString::try_from_string(format!("{number:064x}")).unwrap(),
+                hash: {
+                    let mut h = [0; 32];
+                    h[24..].copy_from_slice(&number.to_be_bytes());
+                    h
+                },
             };
             put(&mut have, said);
         }

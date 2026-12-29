@@ -47,6 +47,6 @@ TOML
 cargo test --locked --offline --manifest-path "$tmp/Cargo.toml" --test proof-tests
 out=${3:-"$tmp/out"}
 mkdir "$out"
-(cd "$out" && cargo run --locked --offline --manifest-path "$tmp/Cargo.toml" --bin check-known >claims-v2.txt)
-cmp "$root/tools/claims-v2.txt" "$out/claims-v2.txt"
+(cd "$out" && cargo run --locked --offline --manifest-path "$tmp/Cargo.toml" --bin check-known >claims-v3.txt)
+cmp "$root/tools/claims-v3.txt" "$out/claims-v3.txt"
 echo "20 proof vectors and commitments verified"

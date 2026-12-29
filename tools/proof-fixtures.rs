@@ -53,7 +53,7 @@ pub fn fixture() -> Value {
         let n: Network = from_value(network(f["network"].clone())).unwrap();
         for (key, p) in f["proofs"].as_object_mut().unwrap() {
             let label = format!("{family}-{key}");
-            let expected = include_str!("claims-v2.txt")
+            let expected = include_str!("claims-v3.txt")
                 .lines()
                 .find_map(|line| {
                     let (name, claim) = line.split_once(' ')?;
@@ -62,7 +62,7 @@ pub fn fixture() -> Value {
                 .unwrap();
             p["claim"] = json!(expected);
             if matches!(p["fact"]["kind"].as_str(), Some("Bootstrap" | "Update")) {
-                p["fact"]["fact"]["network"] = json!(n.root());
+                p["fact"]["fact"]["network"] = json!(ethrelay_core::hex(n.root()));
             }
         }
     }
@@ -85,7 +85,7 @@ pub fn conflicting(f: &Value) -> Value {
         panic!()
     };
     p["fact"]["fact"] = json!(fact);
-    p["claim"] = json!("3dc9e1c8cbf3dbd3e1e1f430e3e386588df42774c210404f39fc0b2f724467c2");
+    p["claim"] = json!("6fac9008eaf4c6e3b7729508a83c9d867b60da0aa392d90bfd7d1ef598955a7d");
     assert_eq!(
         ethrelay_core::hex(Fact::Update(fact).commitment()),
         p["claim"]
