@@ -2,9 +2,9 @@
 
 Inspect the finalized beacon slot, sync committee period and execution headers held by the relay. The status page shows when the current checkpoint becomes stale and whether the relay has stopped. It is read-only and opens without a wallet.
 
-The Ethereum bridge and other apps use these headers to verify receipt or account proofs.
+**Playground is read-only.** The network has no Ethereum checkpoint configured and the proof validator is disabled. No live headers or transfers are available.
 
-## How it works
+## How a configured relay works
 
 - **Anyone can bring a proof.** A transaction states a fact ("this
   checkpoint is final") and carries the evidence: the committee's BLS

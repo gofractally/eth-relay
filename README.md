@@ -43,6 +43,14 @@ The [provider lock](providers/dependencies.lock) pins Transact on Psinet. The re
 
 ## Psinet preview limits
 
-This build supports read-only status on Playground. Keep the validator's `isVerify` flag off. The pinned SDK units build ignores the 65,536-byte stack requested in [the validator manifest](rust/ethrelay-validate/Cargo.toml). Its Wasm declares 18 initial memory pages. Psinet allows eight for proofs. The status page works without a validator and shows an unconfigured relay until initialization.
+This build supports read-only status. The validator uses 18 initial memory pages.
+That fits Psinet's 32-page limit, even though this SDK's units linker ignores
+the smaller stack requested in the validator manifest. The pinned node also
+checks the instruction and type rules for proof code. It admits the module as
+a service but rejects it for transaction claims because it contains the
+floating-point type `f64`. Keep `isVerify` off.
 
-Before enabling evidence, rebuild with a toolchain that honors the stack setting and verify admission and proof execution within the network's limits on an isolated chain. Exercise bootstrap, committee updates and invalid evidence. Only then should the network authorize the validator and the operator initialize the relay with an independently verified recent checkpoint. The UI tests use fixtures and do not perform these steps.
+Before enabling evidence, build an integer-only validator, run the node's
+claim admission check and test checkpoint initialization, committee updates
+and invalid evidence on an isolated chain. A live relay also needs an
+operator-selected trusted checkpoint. The UI tests use local fixtures.
