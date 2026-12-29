@@ -165,7 +165,7 @@ pub enum ForkLayout {
 /// A FORK, TYPED, as `setForks` takes it and [`ui::RelayUi::Forks`] says
 /// it: the epoch it begins at, the four bytes of the version validators
 /// sign under from then on, and its layout. (The relay's row keeps the
-/// schedule as text, `ethrelay_core::Fork`; the two are turned into each
+/// typed schedule with canonical version strings in `ethrelay_core::Fork`. The two are turned into each
 /// other here and nowhere else.)
 #[derive(
     Debug,
@@ -247,7 +247,7 @@ pub mod tables {
         psio::Serde,
     )]
     pub struct Relay {
-        pub network: String,
+        pub network: eth::Network,
         pub network_hash: String,
         pub checkpoint: String,
         pub period: u64,
@@ -276,6 +276,8 @@ pub mod tables {
         psio::ToPsszSchema,
         psio::JsonText,
         psio::Serde,
+        PartialEq,
+        Eq,
     )]
     pub struct Header {
         #[primary_key]
@@ -321,7 +323,7 @@ pub fn now() -> u64 {
     u32::from_le_bytes(time.bytes().try_into().unwrap()).into()
 }
 fn slot(c: &Relay) -> u64 {
-    let n: eth::Network = serde_json::from_str(&c.network).unwrap();
+    let n = &c.network;
     must(n.slot(now()))
 }
 pub fn live() -> Relay {
@@ -343,10 +345,10 @@ fn kept(c: &Relay) -> u32 {
 }
 /// The relay as a page shows it.
 pub fn shown(c: &Relay) -> Shown {
-    let n: eth::Network = serde_json::from_str(&c.network).unwrap();
+    let n = &c.network;
     // (The first time of the chain's clock whose slot is more than
     // `slots` after the finalized one: where `live` and `update` refuse.)
-    let after = |slots: u64| time_of(&n, c.finalized_slot.saturating_add(slots).saturating_add(1));
+    let after = |slots: u64| time_of(n, c.finalized_slot.saturating_add(slots).saturating_add(1));
     Shown {
         // (As the relay's hashes are written, however the configuration
         // wrote it.)
@@ -355,7 +357,7 @@ pub fn shown(c: &Relay) -> Shown {
             .unwrap_or_default(),
         slot: c.finalized_slot,
         root: c.finalized_root.clone(),
-        time: time_of(&n, c.finalized_slot),
+        time: time_of(n, c.finalized_slot),
         period: c.period,
         kept: kept(c),
         capacity: c.history_limit,
@@ -459,9 +461,7 @@ fn validator_hash() -> Checksum256 {
         .codeHash
 }
 
-pub fn evidence(fact_json: &str) -> eth::Fact {
-    assert!(fact_json.len() <= 32768, "Ethereum fact size limit");
-    let fact: eth::Fact = serde_json::from_str(fact_json).expect("Invalid Ethereum fact");
+pub fn evidence(fact: &eth::Fact) -> eth::Fact {
     let expected = fact.commitment();
     let checker = validator_hash();
     let act = Transact::pack_from(Wrapper::SERVICE).getTransaction();
@@ -470,7 +470,7 @@ pub fn evidence(fact_json: &str) -> eth::Fact {
         carries(&trx, &checker, &expected),
         "Missing verified Ethereum evidence claim"
     );
-    fact
+    fact.clone()
 }
 fn remember(c: &mut Relay, e: &eth::ExecutionFact) {
     let h = Header {
@@ -481,11 +481,7 @@ fn remember(c: &mut Relay, e: &eth::ExecutionFact) {
         receipts_root: e.receipts_root.clone(),
     };
     if let Some(old) = HeaderTable::read().get_index_pk().get(&h.hash) {
-        assert_eq!(
-            serde_json::to_string(&old).unwrap(),
-            serde_json::to_string(&h).unwrap(),
-            "Conflicting Ethereum header"
-        );
+        assert_eq!(old, h, "Conflicting Ethereum header");
         return;
     }
     let index = (c.history_sequence % u64::from(c.history_limit)) as u32;
@@ -523,9 +519,9 @@ pub mod service {
     use super::*;
     #[action]
     fn init(
-        network_json: String,
+        network: eth::Network,
         checkpoint: String,
-        fact_json: String,
+        fact: eth::Fact,
         history_limit: u32,
         trust_slots: u64,
         live_slots: u64,
@@ -539,12 +535,13 @@ pub mod service {
             RelayTable::read().get_index_pk().get(&()).is_none(),
             "Ethereum relay already initialized"
         );
-        assert!(network_json.len() <= 8192, "Network configuration limit");
-        let network: eth::Network =
-            serde_json::from_str(&network_json).expect("Invalid Ethereum network");
+        assert!(
+            psio::to_pssz(&network).len() <= 8192,
+            "Network configuration limit"
+        );
         must(network.validate());
         let checkpoint = eth::hex(must(eth::bytes::<32>(&checkpoint)));
-        let eth::Fact::Bootstrap(f) = evidence(&fact_json) else {
+        let eth::Fact::Bootstrap(f) = evidence(&fact) else {
             panic!("Bootstrap evidence required")
         };
         assert_eq!(f.network, network.root(), "Bootstrap network mismatch");
@@ -562,7 +559,7 @@ pub mod service {
             "Bootstrap checkpoint must be recent"
         );
         let mut c = Relay {
-            network: serde_json::to_string(&network).unwrap(),
+            network,
             network_hash: f.network,
             checkpoint,
             period: f.slot / eth::PERIOD,
@@ -629,20 +626,20 @@ pub mod service {
         );
         let mut c = config();
         let ahead: Vec<eth::Fork> = forks.0.iter().map(eth::Fork::from).collect();
-        let network: eth::Network = serde_json::from_str(&c.network).unwrap();
+        let network = &c.network;
         let network =
             must(network.with_forks_ahead(must(network.slot(now())), begun as usize, ahead));
         let network_hash = network.root();
         if network_hash == c.network_hash {
             return;
         }
-        c.network = serde_json::to_string(&network).unwrap();
+        c.network = network;
         c.network_hash = network_hash;
         RelayTable::read_write().put(&c).unwrap();
-        say_forks(&c.network_hash, &network);
+        say_forks(&c.network_hash, &c.network);
     }
     #[action]
-    fn update(fact_json: String) {
+    fn update(fact: eth::Fact) {
         let mut c = config();
         assert!(!c.paused, "Ethereum relay paused");
         let before = seen(&c);
@@ -651,7 +648,7 @@ pub mod service {
             current_slot.saturating_sub(c.finalized_slot) <= c.trust_slots,
             "Ethereum trust checkpoint expired"
         );
-        let eth::Fact::Update(f) = evidence(&fact_json) else {
+        let eth::Fact::Update(f) = evidence(&fact) else {
             panic!("Finality evidence required")
         };
         assert_eq!(
@@ -712,14 +709,14 @@ pub mod service {
         keep(&before, &c);
     }
     #[action]
-    fn backfill(child: String, fact_json: String) {
+    fn backfill(child: String, fact: eth::Fact) {
         let mut c = live();
         let before = seen(&c);
         let child = HeaderTable::read()
             .get_index_pk()
             .get(&child)
             .expect("Unknown authenticated child header");
-        let eth::Fact::Header(f) = evidence(&fact_json) else {
+        let eth::Fact::Header(f) = evidence(&fact) else {
             panic!("Execution header evidence required")
         };
         assert_eq!(child.parent, f.block_hash, "Execution ancestry mismatch");

@@ -54,25 +54,25 @@ use std::cell::{Cell, RefCell};
 /// The most headers kept, and answered: the ones the relay took last.
 pub const WINDOW: usize = 100;
 
-/// The most bytes of a fact's text that `attach` takes (the bound the
+/// The most bytes of a fact's PSSZ encoding that `attach` takes (the bound the
 /// Ethereum bridge's plugin holds a fact to before it hands one over).
-pub const MAX_FACT: usize = 32_768;
+pub use ethrelay_core::MAX_FACT;
 
 /// WHAT `attach` ATTACHES FOR A FACT AND ITS WITNESS: the claim, which is
 /// the fact's commitment by the code the relay's validator and every
 /// service that looks for the claim use (`ethrelay_core::Fact`). Refused,
 /// in words, before anything is attached: a fact or a witness over its
-/// bound; text that is not a fact of the relay's, or bytes that are not a
+/// bound; bytes that are not a
 /// witness of the relay's (each read whole, with no member it does not
 /// know); a witness that is not of the fact's kind. WHETHER THE WITNESS
 /// PROVES THE FACT IS NOT LOOKED AT HERE: that is the validator's work, on
 /// the chain, and a transaction whose evidence fails it is refused there.
-pub fn claim_of(fact: &str, witness: &[u8]) -> Result<Vec<u8>> {
-    use ethrelay_core::{Fact, Witness};
-    if fact.len() > MAX_FACT {
+pub fn claim_of(fact: &ethrelay_core::Fact, witness: &[u8]) -> Result<Vec<u8>> {
+    let size = psio::to_pssz(fact).len();
+    if size > MAX_FACT {
         return Err(Error::new(format!(
             "a fact is at most {MAX_FACT} bytes: this one is {}",
-            fact.len()
+            size
         )));
     }
     if witness.len() > ethrelay_core::MAX_WITNESS {
@@ -82,19 +82,7 @@ pub fn claim_of(fact: &str, witness: &[u8]) -> Result<Vec<u8>> {
             witness.len()
         )));
     }
-    let fact: Fact = serde_json::from_str(fact)
-        .map_err(|e| Error::new(format!("this is not a fact of the relay's: {e}")))?;
-    let witness: Witness = serde_json::from_slice(witness)
-        .map_err(|e| Error::new(format!("this is not a witness of the relay's: {e}")))?;
-    let one_kind = matches!(
-        (&fact, &witness),
-        (Fact::Bootstrap(_), Witness::Bootstrap(_))
-            | (Fact::Update(_), Witness::Update(_))
-            | (Fact::Header(_), Witness::Header(_))
-            | (Fact::Receipt(_), Witness::Receipt(_))
-            | (Fact::Account(_), Witness::Account(_))
-    );
-    if !one_kind {
+    if !ethrelay_core::wire::matches_fact(fact, witness).map_err(Error::new)? {
         return Err(Error::new("the witness is not of the fact's kind"));
     }
     Ok(fact.commitment().to_vec())
@@ -196,8 +184,8 @@ fn room(relay: &Relay) -> usize {
 /// What the query service's answer to [`RELAY_QUERY`] says. A relay that
 /// is not set up is answered null: that is a state (`ready` false), not a
 /// failure.
-pub fn value_of(text: &str) -> Result<Shown> {
-    let data = queries::data_of(text).map_err(Error::new)?;
+pub fn value_of(body: &[u8]) -> Result<Shown> {
+    let data = queries::data_of(body).map_err(Error::new)?;
     let relay = data.relay.map_or_else(Relay::default, |raw| Relay {
         ready: true,
         network: raw.network,
@@ -228,20 +216,19 @@ pub fn value_of(text: &str) -> Result<Shown> {
 /// Makes the read: the relay and the block it was read at (0: the node
 /// did not say).
 async fn read() -> Result<(Shown, u32)> {
-    let stamped = match host::read(RELAY_QUERY.to_string()).await {
+    let request = queries::request().map_err(Error::new)?;
+    let stamped = match host::proxy().read(host::Query::pql(request.clone())).await {
         Ok(read) => read,
         // (A client without that service: the plain query, whose answer
         // says no block.)
         Err(e) if e.is_unknown_method() => psibase_client_plugin::stamp::Stamped {
-            body: host::query(RELAY_QUERY.to_string()).await?.into_bytes(),
+            body: host::query_as(host::PQL, request).await?,
             block: None,
         },
         Err(e) => return Err(e),
     };
-    let text = String::from_utf8(stamped.body)
-        .map_err(|_| Error::new("the relay's answer could not be read"))?;
     Ok((
-        value_of(&text)?,
+        value_of(&stamped.body)?,
         stamped.block.map_or(0, |block| block.number),
     ))
 }
@@ -573,7 +560,7 @@ fn followed(now: bool) {
 /// One subscription to the service as `user`: every event it is sent is
 /// put in place of what is kept. Returns when the stream ends.
 async fn listen(user: &str, again: bool) -> Result<()> {
-    let mut updates = host::subscribe(RELAY_QUERY);
+    let mut updates = host::subscribe_pql(queries::request().map_err(Error::new)?);
     let mut first = true;
     while let Some(update) = updates.next().await {
         let update = update?;
@@ -661,7 +648,12 @@ impl ApiHandler for RelayPlugin {
         serve(query).await
     }
 
-    async fn attach(&self, tx: u64, fact: String, witness: Vec<u8>) -> Result<Vec<u8>> {
+    async fn attach(
+        &self,
+        tx: u64,
+        fact: ethrelay_core::Fact,
+        witness: Vec<u8>,
+    ) -> Result<Vec<u8>> {
         // Read first: what is not the relay's is refused before the host
         // is asked anything.
         let claim = claim_of(&fact, &witness)?;
@@ -691,17 +683,52 @@ psibase_client_plugin::export! {
 mod tests {
     use super::*;
 
-    const SET_UP: &str = r#"{"data":{"relay":{"network":"0101","slot":"9020","root":"42d9","time":1700108240,"period":"1","kept":3,"capacity":2,"staleAt":"1700111324","expiresAt":"1700796380","paused":false,"reason":""},"headers":[{"number":"2","hash":"e446"},{"number":3,"hash":"48b8"},{"number":"1","hash":"3ac6"}]},"errors":[]}"#;
+    fn answer(data: queries::Data) -> Vec<u8> {
+        let payload = psio::to_pssz(&data);
+        let mut answer = vec![0];
+        answer.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        answer.extend_from_slice(&payload);
+        answer.extend(psio::to_pssz(&Vec::<psio::graphql::FieldError>::new()));
+        answer
+    }
+    fn set_up() -> Vec<u8> {
+        use queries::query::{Data, DataHeaders, DataRelay};
+        answer(Data {
+            relay: Some(DataRelay {
+                network: "0101".into(),
+                slot: 9020,
+                root: "42d9".into(),
+                time: 1700108240,
+                period: 1,
+                kept: 3,
+                capacity: 2,
+                stale_at: 1700111324,
+                expires_at: 1700796380,
+                paused: false,
+                reason: String::new(),
+            }),
+            headers: [(2, "e446"), (3, "48b8"), (1, "3ac6")]
+                .into_iter()
+                .map(|(number, hash)| DataHeaders {
+                    number,
+                    hash: hash.into(),
+                })
+                .collect(),
+        })
+    }
 
     #[test]
     fn a_relay_that_is_not_set_up_is_a_state_and_a_refusal_is_a_failure() {
         assert_eq!(
-            value_of(r#"{"data":{"relay":null,"headers":[]}}"#).unwrap(),
+            value_of(&answer(queries::Data {
+                relay: None,
+                headers: vec![]
+            }))
+            .unwrap(),
             Shown::default()
         );
-        let shown = value_of(SET_UP).unwrap();
+        let shown = value_of(&set_up()).unwrap();
         let relay = &shown.relay;
-        // A 64-bit number is read as a number and as its digits.
         assert_eq!(
             (
                 relay.ready,
@@ -730,8 +757,8 @@ mod tests {
                 false
             )
         );
-        assert!(value_of(r#"{"errors":[{"message":"no"}]}"#).is_err());
-        assert!(value_of("not json").is_err());
+        assert!(value_of(b"\x01no").is_err());
+        assert!(value_of(&[0]).is_err());
     }
 
     /// THE RELAY SAYS ITS FORK SCHEDULE when its own account changes the
@@ -764,7 +791,7 @@ mod tests {
             RelayUi::decode(type_bits, &said.clone().into_data()),
             Some(said.clone())
         );
-        let mut have = value_of(SET_UP).unwrap();
+        let mut have = value_of(&set_up()).unwrap();
         let before = have.clone();
         assert!(matches!(put(&mut have, said), Took::Nothing));
         assert_eq!(have, before);
@@ -774,7 +801,7 @@ mod tests {
     fn the_headers_are_kept_as_answered_and_no_more_than_the_relay_holds() {
         // As answered (the newest taken first, whatever its number), and
         // only as many as the relay says it can hold.
-        let shown = value_of(SET_UP).unwrap();
+        let shown = value_of(&set_up()).unwrap();
         assert_eq!(
             shown
                 .blocks

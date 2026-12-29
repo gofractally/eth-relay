@@ -26,9 +26,9 @@ pub mod service {
             proof.len() <= ethrelay_core::MAX_WITNESS,
             "Ethereum witness size limit"
         );
-        let witness: ethrelay_core::Witness =
-            serde_json::from_slice(&proof).expect("Invalid Ethereum witness");
-        let fact = witness.check().unwrap_or_else(|e| abort_message(&e));
+        // Generated dispatch has already unpacked the outer action into
+        // owned arguments. Validate and borrow the inner proof in place.
+        let fact = ethrelay_core::wire::verify(&proof).unwrap_or_else(|e| abort_message(&e));
         assert_eq!(
             claim.rawData,
             fact.commitment(),

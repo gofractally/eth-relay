@@ -41,16 +41,42 @@ psidk deps check providers --source "$NETWORK_SCHEMAS"
 
 The [provider lock](providers/dependencies.lock) pins Transact on Psinet. The relay reads only the block time from `currentBlock` and the claims from `getTransaction`. Each claim identifies its verifier by the full 32-byte hash of the stored code. The service requires the current hash of the authorized validator at `ethrelay+255` and a matching fact commitment in the same claim. The SDK preview still describes the older claims by account. HTTP, IPFS and SetCode support deployment and serving the page.
 
-## Psinet preview limits
+## Evidence format and activation
 
-This build supports read-only status. The validator uses 18 initial memory pages.
-That fits Psinet's 32-page limit, even though this SDK's units linker ignores
-the smaller stack requested in the validator manifest. The pinned node also
-checks the instruction and type rules for proof code. It admits the module as
-a service but rejects it for transaction claims because it contains the
-floating-point type `f64`. Keep `isVerify` off.
+The client packs a proof with `ethrelay_core::Witness::proof()`. The wire
+type is [wire::Proof](rust/ethrelay-core/src/wire.rs). It stores binary
+hashes, branches, keys, signatures and RLP. The host passes the proof as
+bytes. After generated dispatch unpacks the action, the validator uses a
+strict checked PSSZ view over those bytes, including trie nodes. It still
+computes hashes, maintains a BLS accumulator and materializes the verified
+fact. Neither the service nor the validator parses JSON.
 
-Before enabling evidence, build an integer-only validator, run the node's
-claim admission check and test checkpoint initialization, committee updates
-and invalid evidence on an isolated chain. A live relay also needs an
-operator-selected trusted checkpoint. The UI tests use local fixtures.
+`init` receives a typed network and bootstrap fact. `update` and `backfill`
+receive typed facts. A network identifier is the lowercase hex spelling
+of SHA-256 over `psibase.ethereum.network.v2`, one zero byte and the PSSZ
+of `wire::Schedule`. A claim is the 32-byte SHA-256 over
+`psibase.ethereum.evidence.v2`, one zero byte and the PSSZ of `Fact`.
+The action, producer, plugin and validator must be upgraded together.
+Previous claims and row layouts are incompatible.
+
+The preview remains read-only. A producer must authorize the new validator
+and select a trusted checkpoint before using evidence. Deployment alone
+does neither. The 32-page node gate tests service and claim admission,
+then executes fixture proofs in an isolated database. It does not test a
+running relay, checkpoint selection, billing or external feeds.
+
+## Check proof vectors
+
+```sh
+tools/check-proofs.sh "$PSIBASE/external/psio/rust/psio" "$PSIBASE_HISTORY" ../proof-vectors
+```
+
+Use the target Psibase checkout for `PSIBASE` and a Git checkout containing
+`c936aa06214371d873a6a133a0cbee28bc21397d` for `PSIBASE_HISTORY`. They
+can be the same folder. The test runner reads the original Ethereum test
+vectors by Git object identity, runs native Rust checks including mainnet
+and Sepolia, and compares 20 independently supplied facts with the new
+commitments pinned in [claims-v2.txt](tools/claims-v2.txt). The optional
+last argument names a **new** directory for the binary proof and claim
+pairs. Cargo needs the crates in [proofs.lock](tools/proofs.lock) cached.
+Browser tests are separate and cover the public status page.
