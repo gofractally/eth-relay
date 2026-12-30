@@ -264,6 +264,7 @@ pub fn header_bytes(data: &[u8]) -> Result<ExecutionFact> {
     })
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReceiptProof {
     pub receipts_root: String,
     pub transaction_index: u64,
@@ -344,6 +345,7 @@ pub fn receipt_bytes<'a>(
     })
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AccountProof {
     pub state_root: String,
     pub address: String,

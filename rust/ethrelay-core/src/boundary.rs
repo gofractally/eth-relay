@@ -83,16 +83,6 @@ macro_rules! external {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(remote = "NetworkFork", deny_unknown_fields)]
-struct ExternalNetworkFork {
-    epoch: u64,
-    #[serde(with = "fixed")]
-    version: [u8; 4],
-    layout: Layout,
-}
-external!(NetworkFork, ExternalNetworkFork);
-
-#[derive(Serialize, Deserialize)]
 #[serde(remote = "Network", deny_unknown_fields)]
 struct ExternalNetwork {
     #[serde(with = "fixed")]

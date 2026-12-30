@@ -2,7 +2,7 @@
 use ethrelay_core::*;
 #[path = "proof-fixtures.rs"]
 mod fixtures;
-use fixtures::{fixture, load, network, witness};
+use fixtures::{fixture, load, witness};
 mod tests {
     use super::*;
     #[test]
@@ -65,7 +65,7 @@ mod tests {
     fn the_gloas_test_chain_is_checked_before_across_and_after_its_fork() {
         let f = fixture();
         let g = &f["gloas"];
-        let network: Network = serde_json::from_value(network(g["network"].clone())).unwrap();
+        let network: Network = serde_json::from_value(g["network"].clone()).unwrap();
         assert_eq!(
             (network.forks[1].layout, network.forks[1].epoch * 32),
             (Layout::Gloas, 9024)

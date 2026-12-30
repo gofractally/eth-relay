@@ -7,6 +7,7 @@ pub type Hash = [u8; 32];
 pub const PERIOD: u64 = 8192;
 pub const MAX_WITNESS: usize = 196_608;
 mod boundary;
+mod rpc;
 pub mod wire;
 /// The account of the validator that checks a [`Witness`]: the relay's
 /// sub-account 255, where a deploy puts the validator. The relay requires
@@ -312,6 +313,7 @@ impl Network {
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct Beacon {
     pub slot: u64,
     pub proposer_index: u64,
@@ -331,6 +333,7 @@ impl Beacon {
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Committee {
     pub pubkeys: Vec<String>,
     pub aggregate_pubkey: String,
@@ -356,6 +359,7 @@ impl Committee {
 /// SSZ roots of all 17 Deneb ExecutionPayloadHeader fields. Only authenticated
 /// facts needed by consumers are extracted; other fields remain committed roots.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Execution {
     pub fields: Vec<String>,
     pub branch: Vec<String>,
@@ -367,6 +371,7 @@ pub struct Execution {
 /// and nothing more of the block, so the facts are read from the header
 /// itself, which must hash to it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BuiltOn {
     pub header: String,
     pub branch: Vec<String>,
@@ -387,6 +392,7 @@ impl BuiltOn {
 /// other one is refused: the two are under different places of the body
 /// root, and a body of one fork is not to be read by the rule of another.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(try_from = "rpc::ExecutionJson", into = "rpc::ExecutionJson")]
 pub enum ExecutionProof {
     Payload(Execution),
     BuiltOn(BuiltOn),
@@ -459,6 +465,7 @@ fn payload_fact(field: impl Fn(usize) -> Hash) -> Result<ExecutionFact> {
     })
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Bootstrap {
     pub network: Network,
     pub header: Beacon,
@@ -467,6 +474,7 @@ pub struct Bootstrap {
     pub execution: ExecutionProof,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Update {
     pub network: Network,
     pub committee: Committee,
@@ -543,8 +551,6 @@ impl Update {
     psio::JsonText,
     Clone,
     Debug,
-    Serialize,
-    Deserialize,
     PartialEq,
     Eq,
 )]
@@ -569,6 +575,7 @@ impl Fact {
 mod execution;
 pub use execution::*;
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "witness", deny_unknown_fields)]
 pub enum Witness {
     Bootstrap(Bootstrap),
     Update(Update),

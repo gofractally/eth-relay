@@ -84,7 +84,7 @@ fn init(f: &Value, sender: AccountNumber) -> Action {
 /// (the second test network, which has the same members).
 fn init_at(f: &Value, sender: AccountNumber, name: &str) -> Action {
     Wrapper::pack_from(sender).init(
-        serde_json::from_value(fixtures::network(f["network"].clone())).unwrap(),
+        serde_json::from_value(f["network"].clone()).unwrap(),
         hash_value(&f["proofs"][name]["fact"]["fact"]["beacon"]),
         fact(f, name),
         32,
@@ -655,7 +655,7 @@ fn the_relay_crosses_a_gloas_fork_and_takes_each_proof_in_the_form_of_its_slots(
     let kept: eth::Network = relay.network.clone();
     assert_eq!(
         kept,
-        serde_json::from_value::<eth::Network>(fixtures::network(g["network"].clone())).unwrap()
+        serde_json::from_value::<eth::Network>(g["network"].clone()).unwrap()
     );
     assert_eq!(kept.forks[1].layout, eth::Layout::Gloas);
     assert_eq!(relay.network_hash, kept.root());
@@ -825,8 +825,7 @@ fn gloas_fork(f: &Value) -> Fork {
 fn said_forks(f: &Value, ahead: &[Fork]) -> RelayUi {
     let mut forks = vec![first_fork(f)];
     forks.extend_from_slice(ahead);
-    let mut network: eth::Network =
-        serde_json::from_value(fixtures::network(f["network"].clone())).unwrap();
+    let mut network: eth::Network = serde_json::from_value(f["network"].clone()).unwrap();
     network.forks = forks.iter().map(eth::Fork::from).collect();
     RelayUi::Forks {
         network_hash: network.root(),
@@ -881,7 +880,7 @@ fn the_relays_own_account_names_a_fork_ahead_and_the_relay_crosses_it(
     let before = state(&chain).unwrap();
     assert_eq!(
         schedule(&chain),
-        serde_json::from_value::<eth::Network>(fixtures::network(f["network"].clone())).unwrap()
+        serde_json::from_value::<eth::Network>(f["network"].clone()).unwrap()
     );
 
     // LEFT SO (another future of this chain), the relay goes on under its
@@ -907,7 +906,7 @@ fn the_relays_own_account_names_a_fork_ahead_and_the_relay_crosses_it(
     let kept = schedule(&chain);
     assert_eq!(
         kept,
-        serde_json::from_value::<eth::Network>(fixtures::network(g["network"].clone())).unwrap()
+        serde_json::from_value::<eth::Network>(g["network"].clone()).unwrap()
     );
     assert_eq!(named.network_hash, kept.root());
     assert_eq!(
@@ -1236,7 +1235,7 @@ fn only_the_relays_own_account_sets_forks_and_only_the_ones_ahead(
     // evidence's own network has it, member for member.)
     assert_eq!(
         serde_json::to_value(&schedule(&chain).forks[1]).unwrap(),
-        fixtures::network(f["gloas"]["network"].clone())["forks"][1]
+        f["gloas"]["network"].clone()["forks"][1]
     );
 
     // AT ITS FIRST SECOND (slot 9024) THE FORK HAS BEGUN. A caller that

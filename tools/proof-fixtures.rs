@@ -1,39 +1,12 @@
 //! Historical RPC/test-fixture JSON adapter, used only by offline tests.
 use ethrelay_core::{Fact, Network, Witness};
 use serde_json::{from_value, json, Value};
-pub fn network(mut n: Value) -> Value {
-    for fork in n["forks"].as_array_mut().unwrap() {
-        let f = fork.as_object_mut().unwrap();
-        let layout = match (
-            f.remove("electra").unwrap().as_bool().unwrap(),
-            f.remove("gloas").unwrap_or(json!(false)).as_bool().unwrap(),
-        ) {
-            (false, false) => "Deneb",
-            (true, false) => "Electra",
-            (true, true) => "Gloas",
-            _ => panic!("Invalid fork"),
-        };
-        f.insert("layout".into(), json!(layout));
-    }
-    n
-}
+// Keep the fixture adapter and the CLI on the same checked external format.
 pub fn witness(raw: &Value) -> Witness {
-    let mut w = raw["witness"].clone();
-    if let Some(n) = w.get_mut("network") {
-        *n = network(n.take());
-        let e = w["execution"].take();
-        let variant = match (e.get("fields"), e.get("header")) {
-            (Some(_), None) => "Payload",
-            (None, Some(_)) => "BuiltOn",
-            _ => panic!("Bad execution proof"),
-        };
-        w["execution"] = json!({(variant):e});
-    }
-    from_value(json!({(raw["kind"].as_str().unwrap()):w})).unwrap()
+    from_value(raw.clone()).unwrap()
 }
-
 pub fn fact(raw: &Value) -> Fact {
-    from_value(json!({(raw["kind"].as_str().unwrap()):raw["fact"].clone()})).unwrap()
+    from_value(raw.clone()).unwrap()
 }
 pub fn load(name: &str) -> Value {
     let path = std::path::Path::new(
@@ -50,7 +23,7 @@ pub fn fixture() -> Value {
         } else {
             &mut all["gloas"]
         };
-        let n: Network = from_value(network(f["network"].clone())).unwrap();
+        let n: Network = from_value(f["network"].clone()).unwrap();
         for (key, p) in f["proofs"].as_object_mut().unwrap() {
             let label = format!("{family}-{key}");
             let expected = include_str!("claims-v3.txt")
