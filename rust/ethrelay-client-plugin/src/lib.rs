@@ -661,16 +661,17 @@ impl ApiHandler for RelayPlugin {
         serve(query).await
     }
 
-    async fn attach(&self, tx: u64, fact: String, witness: Vec<u8>) -> Result<Vec<u8>> {
+    async fn attach(&self, fact: String, witness: Vec<u8>) -> Result<Vec<u8>> {
         // Read first: what is not the relay's is refused before the host
         // is asked anything.
         let claim = claim_of(&fact, &witness)?;
         // The evidence goes on the caller's transaction IN THE RELAY'S
         // NAME: the claim, for the relay's own validator, with the proof
         // as it was handed over (the validator reads those bytes). The
-        // host refuses it unless this call serves a request the
-        // transaction's opener made, and holds the transaction's bounds.
-        host::join_transaction(tx)
+        // host finds the nearest open transaction in the request chain
+        // and refuses the call if there is none.
+        host::join_callers_transaction()
+            .await?
             .evidence(api::VALIDATOR, claim.clone(), witness)
             .await?;
         Ok(claim)
@@ -690,6 +691,49 @@ psibase_client_plugin::export! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn attach_uses_only_the_transaction_selected_by_the_host() {
+        use psibase_client_plugin::{
+            envelope::{ERROR, OK},
+            rt::testing as broker,
+        };
+        use psio::{from_pssz, to_pssz};
+
+        let fact = r#"{"kind":"Header","fact":{"block_hash":"aa","parent_hash":"bb","state_root":"cc","receipts_root":"dd","block_number":1}}"#.to_string();
+        let witness = br#"{"kind":"Header","witness":"abcd"}"#.to_vec();
+        let claim = claim_of(&fact, &witness).unwrap();
+        let request = to_pssz(&(fact, witness.clone()));
+        let single = || {
+            let mut sent = broker::sent();
+            assert_eq!(sent.len(), 1);
+            sent.pop().unwrap()
+        };
+        for opened in [None, Some(42u64)] {
+            broker::reset();
+            broker::request(__dispatcher, "ethereum", 11, "attach", request.clone());
+            let lookup = single();
+            assert_eq!(lookup.method, "tx_callers");
+            broker::reply(__dispatcher, lookup.request, OK, to_pssz(&opened));
+            let Some(handle) = opened else {
+                assert_eq!(single().method, ERROR);
+                continue;
+            };
+            let proof = single();
+            assert_eq!(proof.method, "tx_prove");
+            let args = from_pssz::<host::api::args::tx_prove>(&proof.body).unwrap();
+            assert_eq!(args.handle, handle);
+            assert_eq!(args.evidence.len(), 1);
+            assert_eq!(args.evidence[0].verify_service, api::VALIDATOR);
+            assert_eq!(args.evidence[0].claim, claim);
+            assert_eq!(args.evidence[0].proof, witness);
+            broker::reply(__dispatcher, proof.request, OK, Vec::new());
+            let result = single();
+            assert_eq!(result.method, OK);
+            assert_eq!(result.body, to_pssz(&claim));
+        }
+    }
 
     const SET_UP: &str = r#"{"data":{"relay":{"network":"0101","slot":"9020","root":"42d9","time":1700108240,"period":"1","kept":3,"capacity":2,"staleAt":"1700111324","expiresAt":"1700796380","paused":false,"reason":""},"headers":[{"number":"2","hash":"e446"},{"number":3,"hash":"48b8"},{"number":"1","hash":"3ac6"}]},"errors":[]}"#;
 
