@@ -1,8 +1,0 @@
-{
-  "name": "Ethereum relay",
-  "summary": "Follow Ethereum finality, check checkpoint freshness and inspect recent execution headers.",
-  "category": "network",
-  "links": {
-    "source": "https://github.com/gofractally/eth-relay"
-  }
-}

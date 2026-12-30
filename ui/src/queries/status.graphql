@@ -1,4 +1,0 @@
-{
-    relay { ready network slot root time period kept capacity staleAt expiresAt paused reason }
-    headers { number hash }
-}
