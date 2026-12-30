@@ -1,8 +1,8 @@
 /// @action init
 /// @brief Initialize the Ethereum relay from a trusted beacon checkpoint and a verified bootstrap fact. The checkpoint must be recent enough to start live.
-/// @param network_json JSON network definition with genesis information and the ordered fork schedule.
+/// @param network Typed network definition with genesis information and the ordered fork schedule.
 /// @param checkpoint Trusted 32-byte beacon root as hexadecimal text.
-/// @param fact_json JSON bootstrap fact corresponding to the checkpoint and its verified claim.
+/// @param fact Typed bootstrap fact corresponding to the checkpoint and its verified claim.
 /// @param history_limit Number of retained execution headers, from 16 through 8,192.
 /// @param trust_slots Trust window in slots, from 8,192 through 57,344.
 /// @param live_slots Positive freshness window in slots, at most trust_slots.
@@ -20,7 +20,7 @@ fn setForks() {}
 
 /// @action update
 /// @brief Apply a verified finality update for the configured network and trusted state. The relay rejects an update after the trust window expires.
-/// @param fact_json JSON finality fact bound to a verified Ethereum claim.
+/// @param fact Typed finality fact bound to a verified Ethereum claim.
 /// @auth Any sender may submit evidence. The relay checks the evidence before accepting it.
 /// @return No value. A failed check aborts the transaction.
 fn update() {}
@@ -28,7 +28,7 @@ fn update() {}
 /// @action backfill
 /// @brief Authenticate a missing parent from a retained child while the relay is live.
 /// @param child Hash of the retained child execution block.
-/// @param fact_json JSON parent evidence fact bound to the claim and child.
+/// @param fact Typed parent evidence fact bound to the claim and child.
 /// @auth Any sender may submit evidence. The relay checks the evidence before accepting it.
 /// @return No value. A failed check aborts the transaction.
 fn backfill() {}

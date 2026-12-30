@@ -18,6 +18,12 @@
 mod service {
     use psibase::*;
 
+    /// Fixed digest on the query wire. Only the final UI projection formats it.
+    #[derive(Clone,Debug,psio::PsszPack,psio::PsszUnpack,psio::ToPsszSchema,psio::JsonText)]
+    #[psio(transparent)]
+    pub struct Digest(pub [u8;32]);
+    psio::graphql_scalar!(Digest);
+
     /// The relay: which Ethereum network it follows, the beacon block it
     /// holds as final, and how many execution headers it holds.
     #[derive(
@@ -30,13 +36,12 @@ mod service {
         psio::GraphqlObject,
     )]
     pub struct Relay {
-        /// Which Ethereum network: its genesis validators root (64 hex
-        /// digits).
-        pub network: String,
+        /// Which Ethereum network: its genesis validators root (32 bytes).
+        pub network: Digest,
         /// The slot of the finalized beacon block.
         pub slot: u64,
-        /// That block's root (64 hex digits).
-        pub root: String,
+        /// That block's root (32 bytes).
+        pub root: Digest,
         /// That slot's time (seconds since 1970).
         pub time: u64,
         /// The sync-committee period the relay is in.
@@ -71,8 +76,8 @@ mod service {
     pub struct Header {
         /// The block's number.
         pub number: u64,
-        /// The block's hash (64 hex digits).
-        pub hash: String,
+        /// The block's hash (32 bytes).
+        pub hash: Digest,
     }
 
     struct Query;
@@ -87,9 +92,9 @@ mod service {
         fn relay(&self) -> Option<Relay> {
             let shown = ethrelay::Wrapper::call().shown()?;
             Some(Relay {
-                network: shown.network,
+                network: Digest(shown.network),
                 slot: shown.slot,
-                root: shown.root,
+                root: Digest(shown.root),
                 time: shown.time,
                 period: shown.period,
                 kept: shown.kept,
@@ -111,7 +116,7 @@ mod service {
                 .into_iter()
                 .map(|h| Header {
                     number: h.number,
-                    hash: h.hash,
+                    hash: Digest(h.hash),
                 })
                 .collect()
         }
@@ -120,7 +125,6 @@ mod service {
     #[action]
     #[allow(non_snake_case)]
     fn serveSys(request: HttpRequest) -> Option<HttpReply> {
-        serve_pql(&request, &Query)
-            .or_else(|| psibase::serve_site(&request, "site"))
+        serve_pql(&request, &Query).or_else(|| psibase::serve_site(&request, "site"))
     }
 }

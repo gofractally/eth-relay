@@ -119,19 +119,11 @@ interface! {
         /// or another app's plugin; what it answers is public.
         fn live(query: Vec<u8>) -> psibase_client_plugin::live::Live;
 
-        /// ATTACHES THE PROOF OF A FACT to the caller's open
-        /// transaction, for the relay's validator ([`VALIDATOR`]) to
-        /// check before any action of that transaction runs. `fact`: the
-        /// fact as the relay's JSON, which the caller's action also
-        /// carries. `witness`: its proof as the relay's JSON, within
-        /// the relay's witness size limit. The relay adds no action.
-        /// The chain checks that the fact holds. A fact and a
-        /// witness that are not the relay's, or not of one kind, are
-        /// refused before anything is attached. Answers the claim that
-        /// was attached (32 bytes: the fact's commitment), which is what
-        /// the caller's action will look for. The host selects the nearest
-        /// open transaction in the request chain. The call fails if no
-        /// caller opened a transaction.
-        fn attach(fact: String, witness: Vec<u8>) -> Vec<u8>;
+        /// Attach typed evidence to the nearest caller transaction selected
+        /// by the broker. The witness is a PSSZ ethrelay_core::wire::Proof
+        /// for the fact carried by the caller's action. This adds no action.
+        /// Returns the fact's 32-byte commitment. Missing caller transactions,
+        /// mismatched proof kinds and oversized witnesses are rejected.
+        fn attach(fact: ethrelay_core::Fact, witness: Vec<u8>) -> Vec<u8>;
     }
 }
