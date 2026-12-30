@@ -1,9 +1,9 @@
 {
-  "source": "0a1472d75a93038af5ff5641b2494e4e0bba9ec9",
+  "source": "069e1894cf07b635431f56744e24bb6e2a834d23",
   "packages": {
     "deps/ethrelay": "bafybeifjq2e5o2brtzetiu3lxzwdaemxlqs2xlk4mgquq2ogd3uxyvfmku",
     "libraries/ethrelay": "bafybeicldxlm7uvrccb2ppwaujhgo2vj4xql72z4t4rmhfu55ofcz2fhpm",
-    "libraries/ethrelay-client-api": "bafybeih2qgeik3y4g3o5iqls6ylb2udr7eja5ykalgaqm6djop2khqfuma",
+    "libraries/ethrelay-client-api": "bafybeihh3g5ay77lzqbvmub3xuof2o5z6uiasgxtfuzx3pxg2f4lwkpoku",
     "libraries/ethrelay-core": "bafybeif3y6eompeqyxciowpkbb2z2cewnmhai4poma7gkdcdedkr4kyl7m"
   },
   "contracts": {
