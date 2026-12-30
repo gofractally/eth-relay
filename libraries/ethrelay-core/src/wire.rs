@@ -61,7 +61,7 @@ pub struct Finality {
 #[derive(PsszPack, PsszUnpack, PsszView)]
 pub struct Log {
     pub root: Hash,
-    pub transaction: u64,
+    pub transaction_index: u64,
     pub log: u32,
     pub nodes: Vec<Vec<u8>>,
 }
@@ -142,7 +142,7 @@ impl Witness {
             Witness::Header(h) => Proof::Header(raw(h, 4096)?),
             Witness::Receipt(w) => Proof::Receipt(Log {
                 root: bytes(&w.receipts_root)?,
-                transaction: w.transaction_index,
+                transaction_index: w.transaction_index,
                 log: w.log_index,
                 nodes: nodes(&w.nodes)?,
             }),
@@ -421,7 +421,7 @@ pub fn verify(bytes: &[u8]) -> Result<Fact> {
     } else if let Some(v) = w.as_Receipt() {
         Ok(Fact::Receipt(execution::receipt_bytes(
             fixed(v.root()),
-            v.transaction().get(),
+            v.transaction_index().get(),
             v.log().get(),
             v.nodes().iter().map(|x| x.bytes()),
         )?))
