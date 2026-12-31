@@ -20,7 +20,7 @@
 //! plugin to attach the proof. This plugin adds no action and sends no
 //! transaction of the relay's own.
 
-use psibase_client_plugin::interface;
+use psibase_client_plugin::{account, interface, AccountNumber};
 use psio::{GraphqlObject, JsonText, PsszPack, PsszUnpack, ToPsszSchema};
 
 /// The relay: which Ethereum network it follows, the beacon block it
@@ -104,7 +104,7 @@ pub const SERVICE: &str = "ethrelay";
 /// evidence before any action of a transaction runs. It is the validator
 /// of the relay's app folder (`server/ethrelay-validate.wasm`, the account's
 /// sub-account 255).
-pub const VALIDATOR: &str = "ethrelay+255";
+pub const VALIDATOR: AccountNumber = account!("ethrelay+255");
 
 interface! {
     pub trait Api = "ethrelay" {
