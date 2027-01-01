@@ -653,7 +653,7 @@ impl ApiHandler for RelayPlugin {
 
 psibase_client_plugin::export! {
     // (It answers live queries: a request answered more than once.)
-    contract: 4,
+    contract: 6,
     interfaces: [api::api::Tag],
     tables: [],
     dispatch: |m: psibase_client_plugin::Incoming| async move {
