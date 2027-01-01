@@ -449,11 +449,11 @@ struct NetworkTransaction {
     claims: Vec<eth::EvidenceClaim>,
 }
 
-fn carries(transaction: &[u8], checker: &Checksum256, commitment: &Checksum256) -> bool {
+fn carries(transaction: &[u8], checker: &Checksum256, commitment: &[u8; 32]) -> bool {
     let claims = psio::PsszView::<NetworkTransaction>::trusted(transaction).claims();
     claims
         .iter()
-        .any(|c| c.verifier().bytes() == checker && c.rawData().bytes() == commitment)
+        .any(|c| c.verifier().bytes() == &checker.0[..] && c.rawData().bytes() == commitment)
 }
 
 fn validator_hash() -> Checksum256 {
