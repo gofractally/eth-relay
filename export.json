@@ -1,0 +1,17 @@
+{
+  "source": "8728351287c68b614963598d8aaa90681d296b7c",
+  "packages": {
+    "deps/ethrelay": "bafybeifjq2e5o2brtzetiu3lxzwdaemxlqs2xlk4mgquq2ogd3uxyvfmku",
+    "libraries/ethrelay": "bafybeihtcajpkxsp5abwm5kg2nxuwau2cnj42kmzgy57xwqwftli5q34iq",
+    "libraries/ethrelay-client-api": "bafybeihh3g5ay77lzqbvmub3xuof2o5z6uiasgxtfuzx3pxg2f4lwkpoku",
+    "libraries/ethrelay-core": "bafybeidmzyusajquo243npijjk2fvq6g7uaqdj6pengwfikjsheuay6dc4"
+  },
+  "contracts": {
+    "ethrelay": {
+      "origin": "https://github.com/gofractally/eth-relay.git",
+      "commit": "0a1472d75a93038af5ff5641b2494e4e0bba9ec9",
+      "tree": "954834211a46f8deabc7bac7e8cb1a79cd4b86c4",
+      "lockSha256": "5c2596c444b89daa1520ec524618b9d22e3f4052c9a7ee71f0c84f6e3a4aefa6"
+    }
+  }
+}
